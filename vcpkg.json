@@ -6,6 +6,7 @@
         "libevent",
         "spdlog",
         "minio-cpp",
+        "google-cloud-cpp",
         "yyjson"
     ]
 }

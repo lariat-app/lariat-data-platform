@@ -21,12 +21,12 @@ developers who use them.
 
 ## Design
 
-Each abstract resource receives receives its concrete implementation 
-from a set of plugins, which are determined at runtime based on the 
-configuration file. As a result, the core library is only responsible 
-for loading configuration files and managing plugins. This approach 
-allows deployments to remain compact, as they only need to ship with 
-the plugin libraries that they actually use.
+Each abstract resource receives its concrete implementation from a 
+set of plugins, which are determined at runtime based on the configuration 
+file. As a result, the core library is only responsible for loading 
+configuration files and managing plugins. This approach allows deployments 
+to remain compact, as they only need to ship with the plugin libraries 
+that they actually use.
 
 For example, a service that stored uploaded documents and notifies 
 other services via a message queue may use the following architecture:
@@ -40,3 +40,12 @@ resource, so an application that works in one environment should work
 in another, assuming resources have been provisioned correctly. In 
 addition to simplifying the migration process, the cost of mantaining 
 cloud resources for testing purposes can be reduced.
+
+## Licensing
+
+The runtime uses MIT license, plugins are licensed separately. This 
+allows the plugins to comply with the licensing requirements of their 
+dependencies. All plugins are loaded dynamically, so this works with 
+almost any license type, including GPL. Plugins can be licensed under 
+the individual or organization that added them, provided that it does 
+not break compliance in the larger platform.
