@@ -43,7 +43,7 @@ cloud resources for testing purposes can be reduced.
 
 ## Licensing
 
-While the runtime is MIT license, plugins licensed separately. This 
+The runtime uses MIT license, plugins are licensed separately. This 
 allows the plugins to comply with the licensing requirements of their 
 dependencies. All plugins are loaded dynamically, so this works with 
 almost any license type, including GPL. Plugins can be licensed under 
