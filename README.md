@@ -21,12 +21,12 @@ developers who use them.
 
 ## Design
 
-Each abstract resource receives receives its concrete implementation 
-from a set of plugins, which are determined at runtime based on the 
-configuration file. As a result, the core library is only responsible 
-for loading configuration files and managing plugins. This approach 
-allows deployments to remain compact, as they only need to ship with 
-the plugin libraries that they actually use.
+Each abstract resource receives its concrete implementation from a 
+set of plugins, which are determined at runtime based on the configuration 
+file. As a result, the core library is only responsible for loading 
+configuration files and managing plugins. This approach allows deployments 
+to remain compact, as they only need to ship with the plugin libraries 
+that they actually use.
 
 For example, a service that stored uploaded documents and notifies 
 other services via a message queue may use the following architecture:
