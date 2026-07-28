@@ -1,0 +1,13 @@
+{
+    "provider": "rabbitmq_classic",
+    "properties": {
+        "connection": {
+            "hostname": "127.0.0.1",
+            "port": 5672,
+            "virtual_host": "/",
+            "user_env": "RABBITMQ_USER",
+            "password_env": "RABBITMQ_PASS"
+        },
+        "queue_name": "my_queue"
+    }
+}

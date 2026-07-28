@@ -24,6 +24,7 @@
 #ifndef LDP_COMMON_OBJECT_HPP
 #define LDP_COMMON_OBJECT_HPP
 
+#include <chrono>
 #include <functional>
 #include <iostream>
 #include <memory>

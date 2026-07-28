@@ -28,6 +28,7 @@
 #include <ldp/resource/provider.hpp>
 #include <ldp/templates/fifo.ipp>
 #include <ldp/templates/blob.ipp>
+#include <ldp/templates/message.ipp>
 
 inline LdpLogger *g_pluginLogger = nullptr;
 

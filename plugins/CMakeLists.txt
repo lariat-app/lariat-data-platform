@@ -30,3 +30,4 @@ endfunction()
 
 add_subdirectory(google)
 add_subdirectory(minio)
+add_subdirectory(rabbitmq)

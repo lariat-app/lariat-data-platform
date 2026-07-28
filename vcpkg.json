@@ -4,6 +4,7 @@
     "dependencies" : [
         "argparse",
         "libevent",
+        "librabbitmq",
         "spdlog",
         "minio-cpp",
         "google-cloud-cpp",
