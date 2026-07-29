@@ -166,7 +166,7 @@ private:
     std::unique_ptr<minio::creds::Provider> _credentials;
     std::unique_ptr<minio::s3::Client> _client;
     LdpLogger *_logger;
-    bool configureBaseUrl(const std::string_view &baseUrl, LdpLogger &logger, minio::s3::BaseUrl &outBaseUrl)
+    bool configureBaseUrl(const std::string_view &baseUrl, minio::s3::BaseUrl &outBaseUrl)
     {
         bool result(false);
         if (!baseUrl.empty())
@@ -193,12 +193,12 @@ private:
         }
         else
         {
-            logger.error("minio: Failed to configure base URL: 'base_url' is empty");
+            LDP_ERROR("minio: Failed to configure base URL: 'base_url' is empty");
         }
         return result;
     }
 
-    bool configureCredentials(const LdpConfig::Object &credentials, LdpLogger &logger)
+    bool configureCredentials(const LdpConfig::Object &credentials)
     {
         bool result(false);
         LdpConfig::ObjectReader reader(credentials);
@@ -216,18 +216,18 @@ private:
             }
             else
             {
-                logger.error("minio: Failed to configure credentials: 'access_key' or 'secret_key' not found in 'static' credentials");
+                LDP_ERROR("minio: Failed to configure credentials: 'access_key' or 'secret_key' not found in 'static' credentials");
             }
         }
         else
         {
-            logger.error("minio: Failed to configure credentials: 'static' credentials not found");
+            LDP_ERROR("minio: Failed to configure credentials: 'static' credentials not found");
         }
         return result;
     }
 
 public:
-    bool configure(const LdpConfig &config, LdpLogger &logger) override
+    bool configure(const LdpConfig &config) override
     {
         bool result(false);
         LdpConfig::Object configObject;
@@ -236,35 +236,34 @@ public:
             LdpConfig::ObjectReader reader(configObject);
             std::string_view baseUrlString;
             minio::s3::BaseUrl baseUrl;
-            if (reader.getString("base_url", baseUrlString) && configureBaseUrl(baseUrlString, logger, baseUrl))
+            if (reader.getString("base_url", baseUrlString) && configureBaseUrl(baseUrlString, baseUrl))
             {
                 LdpConfig::Object credentials;
-                if (reader.getObject("credentials", credentials) && configureCredentials(credentials, logger))
+                if (reader.getObject("credentials", credentials) && configureCredentials(credentials))
                 {
                     _client = std::make_unique<minio::s3::Client>(baseUrl, _credentials.get());
                     if (_client)
                     {
-                        _logger = &logger;
                         result = true;
                     }
                     else
                     {
-                        logger.error("minio: Failed to configure MinIO plugin: Unable to create MinIO client");
+                        LDP_ERROR("minio: Failed to configure MinIO plugin: Unable to create MinIO client");
                     }
                 }
                 else
                 {
-                    logger.error("minio: Failed to configure MinIO plugin: Failed to process 'credentials'");
+                    LDP_ERROR("minio: Failed to configure MinIO plugin: Failed to process 'credentials'");
                 }
             }
             else
             {
-                logger.error("minio: Failed to configure MinIO plugin: Failed to process 'base_url'");
+                LDP_ERROR("minio: Failed to configure MinIO plugin: Failed to process 'base_url'");
             }
         }
         else
         {
-            logger.error("minio: Failed to configure MinIO plugin: Invalid configuration");
+            LDP_ERROR("minio: Failed to configure MinIO plugin: Invalid configuration");
         }
         return result;
     }

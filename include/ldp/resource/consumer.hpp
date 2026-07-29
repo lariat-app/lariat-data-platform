@@ -7,7 +7,7 @@
 
 struct LdpResourceConsumer
 {
-    virtual bool connect(LdpConnector &connector, LdpLogger &logger) = 0;
+    virtual bool connect(LdpConnector &connector) = 0;
 };
 
 struct LdpServiceFactory

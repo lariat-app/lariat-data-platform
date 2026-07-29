@@ -7,7 +7,7 @@
 
 struct LdpResourceProvider
 {
-    virtual bool configure(const LdpConfig &config, LdpLogger &logger) = 0;
+    virtual bool configure(const LdpConfig &config) = 0;
 };
 
 struct LdpFifoFactory

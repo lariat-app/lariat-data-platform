@@ -5,6 +5,8 @@
 #include <ldp/resource/consumer.hpp>
 #include <ldp/templates/service.ipp>
 
+inline LdpLogger *g_serviceLogger = nullptr;
+
 #define LDP_EXPORT_SERVICE(SERVICE) \
     struct SERVICE##FactoryImpl : public LdpServiceFactory \
     { \
@@ -13,10 +15,12 @@
         LdpService *createObject(LdpConnector &connector, LdpLogger &logger) const override \
         { \
             LdpService *result(nullptr); \
+            if (!g_serviceLogger) \
+                g_serviceLogger = &logger; \
             std::unique_ptr<ldp::Service> object(new SERVICE()); \
             if (object) \
             { \
-                if (object->connect(connector, logger)) \
+                if (object->connect(connector)) \
                 { \
                     result = object.release(); \
                 } \
@@ -37,5 +41,11 @@
         } \
     };\
     LDP_EXPORT_FACTORY(LdpServiceFactory, SERVICE##FactoryImpl)
+
+#define LDP_ERROR(fmt,...) g_serviceLogger->error(fmt, ##__VA_ARGS__)
+#define LDP_WARNING(fmt,...) g_serviceLogger->warning(fmt, ##__VA_ARGS__)
+#define LDP_INFO(fmt,...) g_serviceLogger->info(fmt, ##__VA_ARGS__)
+#define LDP_DEBUG(fmt,...) g_serviceLogger->debug(fmt, ##__VA_ARGS__)
+#define LDP_TRACE(fmt,...) g_serviceLogger->trace(fmt, ##__VA_ARGS__)
 
 #endif
