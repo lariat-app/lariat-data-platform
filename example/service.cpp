@@ -66,7 +66,7 @@ static bool writeMessage(evhttp_request *req, const std::string &message)
 class MyExampleService : public ldp::Service
 {
 public:
-    bool connect(LdpConnector &connector, LdpLogger &logger) override
+    bool connect(LdpConnector &connector) override
     {
         bool result(false);
 
