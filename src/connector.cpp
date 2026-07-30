@@ -69,6 +69,11 @@ bool ldpx::Connector::setup(const LdpConfig &config, LdpLogger &logger)
     return result;
 }
 
+LdpBlobStorage::Ptr ldpx::Connector::acquireBlobStorage(const std::string &name)
+{
+    return acquireResource<LdpBlobStorageFactory, LdpBlobStorage>(name);
+}
+
 LdpFifo::Ptr ldpx::Connector::acquireFifo(const std::string &name)
 {
     return acquireResource<LdpFifoFactory, LdpFifo>(name);

@@ -11,9 +11,10 @@ private:
     {
     private:
         MyFifo *_fifo{nullptr};
+
     public:
         Source(MyFifo *fifo) : _fifo(fifo) {}
-        bool read(std::ostream& output) override
+        bool read(std::ostream &output) override
         {
             return _fifo->drain(output);
         }
@@ -23,15 +24,16 @@ private:
     {
     private:
         MyFifo *_fifo{nullptr};
+
     public:
         Sink(MyFifo *fifo) : _fifo(fifo) {}
-        bool write(std::istream& input) override
+        bool write(std::istream &input) override
         {
             return _fifo->fill(input);
         }
     };
 
-    bool drain(std::ostream& output)
+    bool drain(std::ostream &output)
     {
         LDP_DEBUG("Draining FIFO to output stream");
         bool result(false);
@@ -53,7 +55,7 @@ private:
         return result;
     }
 
-    bool fill(std::istream& input)
+    bool fill(std::istream &input)
     {
         LDP_DEBUG("Filling FIFO with new message");
         bool result(false);
@@ -85,57 +87,49 @@ private:
         }
         return result;
     }
-    
+
     size_t _maxCount;
     size_t _maxSize;
     std::mutex _mutex;
     std::queue<std::string> _queue;
+
 public:
-    bool configure(const LdpConfig &config) override
+    bool configure(const LdpConfig::Object &properties) override
     {
         bool result(false);
-        LdpConfig::Object configObject;
-        if (config.getObject(configObject))
+        int maxSize, maxCount;
+        LdpConfig::ObjectReader reader(properties);
+        if (reader.getInt("maxSize", maxSize))
         {
-            int maxSize, maxCount;
-            LdpConfig::ObjectReader reader(configObject);
-            if (reader.getInt("maxSize", maxSize))
+            LDP_DEBUG("Configured maxSize: %d", maxSize);
+            _maxSize = static_cast<size_t>(maxSize);
+            if (reader.getInt("maxCount", maxCount))
             {
-                LDP_DEBUG("Configured maxSize: %d", maxSize);
-                _maxSize = static_cast<size_t>(maxSize);
-                if (reader.getInt("maxCount", maxCount))
-                {
-                    LDP_DEBUG("Configured maxCount: %d", maxCount);
-                    _maxCount = static_cast<size_t>(maxCount);
-                    result = true;
-                }
-                else
-                {
-                    LDP_ERROR("Missing 'maxCount' configuration");
-                }
+                LDP_DEBUG("Configured maxCount: %d", maxCount);
+                _maxCount = static_cast<size_t>(maxCount);
+                result = true;
             }
             else
             {
-                LDP_ERROR("Missing 'maxSize' configuration");
+                LDP_ERROR("Missing 'maxCount' configuration");
             }
         }
         else
         {
-            LDP_ERROR("Configuration is not an object");
+            LDP_ERROR("Missing 'maxSize' configuration");
         }
         return result;
     }
 
-    LdpFifoSource* createSource() override
+    LdpFifoSource *createSource() override
     {
         return new Source(this);
     }
 
-    LdpFifoSink* createSink() override
+    LdpFifoSink *createSink() override
     {
         return new Sink(this);
     }
-
 };
 
 LDP_EXPORT_FIFO(MyFifo)

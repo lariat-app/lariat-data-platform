@@ -227,54 +227,55 @@ private:
     }
 
 public:
-    bool configure(const LdpConfig &config) override
+    bool configure(const LdpConfig::Object &properties) override
     {
         bool result(false);
         LdpConfig::Object configObject;
-        if (config.getObject(configObject))
+        LdpConfig::ObjectReader reader(properties);
+        std::string_view baseUrlString;
+        minio::s3::BaseUrl baseUrl;
+        if (reader.getString("base_url", baseUrlString) && configureBaseUrl(baseUrlString, baseUrl))
         {
-            LdpConfig::ObjectReader reader(configObject);
-            std::string_view baseUrlString;
-            minio::s3::BaseUrl baseUrl;
-            if (reader.getString("base_url", baseUrlString) && configureBaseUrl(baseUrlString, baseUrl))
+            LdpConfig::Object credentials;
+            if (reader.getObject("credentials", credentials) && configureCredentials(credentials))
             {
-                LdpConfig::Object credentials;
-                if (reader.getObject("credentials", credentials) && configureCredentials(credentials))
+                _client = std::make_unique<minio::s3::Client>(baseUrl, _credentials.get());
+                if (_client)
                 {
-                    _client = std::make_unique<minio::s3::Client>(baseUrl, _credentials.get());
-                    if (_client)
-                    {
-                        result = true;
-                    }
-                    else
-                    {
-                        LDP_ERROR("minio: Failed to configure MinIO plugin: Unable to create MinIO client");
-                    }
+                    result = true;
                 }
                 else
                 {
-                    LDP_ERROR("minio: Failed to configure MinIO plugin: Failed to process 'credentials'");
+                    LDP_ERROR("minio: Failed to configure MinIO plugin: Unable to create MinIO client");
                 }
             }
             else
             {
-                LDP_ERROR("minio: Failed to configure MinIO plugin: Failed to process 'base_url'");
+                LDP_ERROR("minio: Failed to configure MinIO plugin: Failed to process 'credentials'");
             }
         }
         else
         {
-            LDP_ERROR("minio: Failed to configure MinIO plugin: Invalid configuration");
+            LDP_ERROR("minio: Failed to configure MinIO plugin: Failed to process 'base_url'");
         }
         return result;
-    }
+}
 
-    LdpBlobSource *createSource() override
-    {
-        return new MinioBlobSource(*_client, *_logger);
-    }
+LdpBlobSource *createSource() override
+{
+    return new MinioBlobSource(*_client, *_logger);
+}
 
-    LdpBlobSink *createSink() override
-    {
-        return new MinioBlobSink(*_client, *_logger);
-    }
-};
+LdpBlobSink *createSink() override
+{
+    return new MinioBlobSink(*_client, *_logger);
+}
+
+LdpBlobClient *createClient() override
+{
+    return new MinioBlobClient(*_client, *_logger);
+}
+}
+;
+
+LDP_EXPORT_BLOB_STORAGE(MinioBlobStorage)

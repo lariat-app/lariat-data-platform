@@ -10,12 +10,6 @@
 
 namespace ldpx
 {
-    enum class ModuleType
-    {
-        ServiceFactory,
-        FifoFactory
-    };
-
     class Module
     {
     public:
@@ -57,7 +51,7 @@ namespace ldpx
             return factory;
         }
     private:
-        std::variant<std::monostate, LdpFifoFactory *, LdpServiceFactory *> _factory;
+        std::variant<std::monostate, LdpFifoFactory *, LdpBlobStorageFactory*, LdpServiceFactory *> _factory;
         std::unique_ptr<Library> _library;
     };
 
@@ -68,6 +62,7 @@ namespace ldpx
         ~Connector() = default;
         bool setup(const LdpConfig &config, LdpLogger &logger);
         LdpFifo::Ptr acquireFifo(const std::string &name) override;
+        LdpBlobStorage::Ptr acquireBlobStorage(const std::string &name) override;
     private:
         template <typename Factory, typename Resource>
         std::unique_ptr<Resource, std::function<void(Resource*)>> acquireResource(const std::string &name)
@@ -81,11 +76,11 @@ namespace ldpx
                 _logger->debug("Found configuration for resource: %s", name.c_str());
                 LdpConfig::ObjectReader resourceConfigReader(resourceConfig);
                 std::string_view providerView;
-                const LdpConfig* resourceProperties(nullptr);
                 if (resourceConfigReader.getString("provider", providerView))
                 {
+                    LdpConfig::Object properties;
                     std::string provider(providerView);
-                    if (resourceConfigReader.getItem("properties", &resourceProperties))
+                    if (resourceConfigReader.getObject("properties", properties))
                     {
                         _logger->debug("Found provider: %s for resource: %s", provider.c_str(), name.c_str());
                         Module *plugin = getModule<Factory>(provider);
@@ -96,7 +91,7 @@ namespace ldpx
                             {
                                 _logger->debug("Found factory for provider: %s", provider.c_str());
                                 result = std::unique_ptr<Resource, std::function<void(Resource*)>>(
-                                    factory->createObject(*resourceProperties, *_logger), [factory](Resource* resource)
+                                    factory->createObject(properties, *_logger), [factory](Resource* resource)
                                 {
                                     factory->destroyObject(resource);
                                 });
@@ -113,7 +108,7 @@ namespace ldpx
                     }
                     else
                     {
-                        _logger->error("Missing 'properties' item for resource: %s", name.c_str());
+                        _logger->error("Missing 'properties' object for resource: %s", name.c_str());
                     }
                 }
                 else
