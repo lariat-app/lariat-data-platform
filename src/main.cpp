@@ -2,11 +2,9 @@
 #include <argparse/argparse.hpp>
 #include <csignal>
 
-
-
 static ldprt::Runtime runtime;
 
-static bool argparse(int argc, const char **argv)
+static bool init(int argc, const char **argv)
 {
     bool result(false);
     argparse::ArgumentParser parser("ldpx", "Lariat Data Platform Runtime");
@@ -39,8 +37,7 @@ static void onSignal(int signum)
 int main(int argc, const char **argv)
 {
     int rc(EXIT_FAILURE);
-    std::string serviceName;
-    if (argparse(argc, argv))
+    if (init(argc, argv))
     {
         signal(SIGINT, onSignal);
         signal(SIGTERM, onSignal);

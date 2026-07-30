@@ -1,6 +1,7 @@
 #ifndef LDP_RESOURCE_CONSUMER_HPP
 #define LDP_RESOURCE_CONSUMER_HPP
 
+#include <ldp/framework/config.hpp>
 #include <ldp/framework/connector.hpp>
 #include <ldp/framework/logger.hpp>
 #include <ldp/framework/service.hpp>

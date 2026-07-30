@@ -96,38 +96,41 @@ private:
 public:
     bool configure(const LdpConfig::Object &properties) override
     {
-        bool result(false);
-        int maxSize, maxCount;
+        LDP_DEBUG("example_fifo: processing config properties");
+        int maxSize(1024), maxCount(5);
         LdpConfig::ObjectReader reader(properties);
         if (reader.getInt("maxSize", maxSize))
         {
-            LDP_DEBUG("Configured maxSize: %d", maxSize);
+            LDP_TRACE("example_fifo: maxSize: %d", maxSize);
             _maxSize = static_cast<size_t>(maxSize);
-            if (reader.getInt("maxCount", maxCount))
-            {
-                LDP_DEBUG("Configured maxCount: %d", maxCount);
-                _maxCount = static_cast<size_t>(maxCount);
-                result = true;
-            }
-            else
-            {
-                LDP_ERROR("Missing 'maxCount' configuration");
-            }
         }
         else
         {
-            LDP_ERROR("Missing 'maxSize' configuration");
+            LDP_WARNING("example_fifo: missing 'maxSize', defaulting to 1024");
         }
-        return result;
+
+        if (reader.getInt("maxCount", maxCount))
+        {
+            LDP_TRACE("example_fifo: maxCount: %d", maxCount);
+            _maxCount = static_cast<size_t>(maxCount);
+        }
+        else
+        {
+            LDP_WARNING("example_fifo: missing 'maxCount', defaulting to 5");
+        }
+
+        return true;
     }
 
     LdpFifoSource *createSource() override
     {
+        LDP_DEBUG("example_fifo: Creating source");
         return new Source(this);
     }
 
     LdpFifoSink *createSink() override
     {
+        LDP_DEBUG("example_fifo: Creating sink");
         return new Sink(this);
     }
 };
