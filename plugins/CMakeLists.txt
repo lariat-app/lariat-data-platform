@@ -20,6 +20,7 @@ function(ldp_add_plugin TARGET_NAME)
 
     # 4. Apply the custom output directory
     set_target_properties(${TARGET_NAME} PROPERTIES
+        PREFIX "libldp_"
         LIBRARY_OUTPUT_DIRECTORY "${PLUGIN_BINARY_DIR}"
         # On Windows, DLLs are treated as RUNTIME targets, so setting this 
         # ensures it lands in the right folder on Windows as well:

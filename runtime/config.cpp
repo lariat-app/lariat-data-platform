@@ -1,6 +1,6 @@
-#include <config.hpp>
+#include <runtime.hpp>
 
-bool ldpx::Config::parse(const std::string &path, LdpLogger &logger)
+bool ldprt::Config::parse(const std::string &path)
 {
     bool result(false);
     yyjson_read_err err;
@@ -8,21 +8,21 @@ bool ldpx::Config::parse(const std::string &path, LdpLogger &logger)
     if (doc)
     {
         yyjson_val *root = yyjson_doc_get_root(doc.get());
-        result = parseValue(root, logger);
+        result = parseValue(root);
     }
     else
     {
-        logger.error("Failed to parse config file: %s, error: %s, position: %zu", path.c_str(), err.msg, err.pos);
+        std::cerr << "ldpx: Failed to parse config file: " << path.c_str() << ", error: " << err.msg << ", position: " << err.pos << std::endl;
     }
     return result;
 }
 
-LdpConfigType ldpx::Config::getType() const
+LdpConfigType ldprt::Config::getType() const
 {
     return _type;
 }
 
-bool ldpx::Config::getInt(int &value) const
+bool ldprt::Config::getInt(int &value) const
 {
     if (_type == LdpConfigType::Integer)
     {
@@ -32,7 +32,7 @@ bool ldpx::Config::getInt(int &value) const
     return false;
 }
 
-bool ldpx::Config::getFloat(float &value) const
+bool ldprt::Config::getFloat(float &value) const
 {
     if (_type == LdpConfigType::Float)
     {
@@ -42,7 +42,7 @@ bool ldpx::Config::getFloat(float &value) const
     return false;
 }
 
-bool ldpx::Config::getString(std::string_view &value) const
+bool ldprt::Config::getString(std::string_view &value) const
 {
     if (_type == LdpConfigType::String)
     {
@@ -52,7 +52,7 @@ bool ldpx::Config::getString(std::string_view &value) const
     return false;
 }
 
-bool ldpx::Config::getBool(bool &value) const
+bool ldprt::Config::getBool(bool &value) const
 {
     if (_type == LdpConfigType::Boolean)
     {
@@ -62,7 +62,7 @@ bool ldpx::Config::getBool(bool &value) const
     return false;
 }
 
-bool ldpx::Config::getArrayItems(const ArrayItemCallback &callback) const
+bool ldprt::Config::getArrayItems(const ArrayItemCallback &callback) const
 {
     if (_type == LdpConfigType::Array)
     {
@@ -76,7 +76,7 @@ bool ldpx::Config::getArrayItems(const ArrayItemCallback &callback) const
     return false;
 }
 
-bool ldpx::Config::getObjectItems(const ObjectItemCallback &callback) const
+bool ldprt::Config::getObjectItems(const ObjectItemCallback &callback) const
 {
     if (_type == LdpConfigType::Object)
     {
@@ -90,7 +90,7 @@ bool ldpx::Config::getObjectItems(const ObjectItemCallback &callback) const
     return false;
 }
 
-bool ldpx::Config::parseValue(yyjson_val *val, LdpLogger &logger)
+bool ldprt::Config::parseValue(yyjson_val *val)
 {
     bool result(true);
     if (val)
@@ -118,7 +118,7 @@ bool ldpx::Config::parseValue(yyjson_val *val, LdpLogger &logger)
             }
             else
             {
-                logger.error("Unsupported number type in config");
+                std::cerr << "ldpx: Unsupported number type in config" << std::endl;
                 result = false;
             }
             break;
@@ -127,17 +127,17 @@ bool ldpx::Config::parseValue(yyjson_val *val, LdpLogger &logger)
             _value = std::string(yyjson_get_str(val), yyjson_get_len(val));
             break;
         case YYJSON_TYPE_ARR:
-            result = parseArray(val, logger);
+            result = parseArray(val);
             break;
         case YYJSON_TYPE_OBJ:
-            result = parseObject(val, logger);
+            result = parseObject(val);
             break;
         }
     }
     return result;
 }
 
-bool ldpx::Config::parseArray(yyjson_val *val, LdpLogger &logger)
+bool ldprt::Config::parseArray(yyjson_val *val)
 {
     _type = LdpConfigType::Array;
     ArrayValue array;
@@ -147,13 +147,13 @@ bool ldpx::Config::parseArray(yyjson_val *val, LdpLogger &logger)
     while ((item = yyjson_arr_iter_next(&iter)))
     {
         auto configItem = std::make_unique<Config>();
-        if (configItem->parseValue(item, logger))
+        if (configItem->parseValue(item))
         {
             array.push_back(std::move(configItem));
         }
         else
         {
-            logger.error("Failed to parse array item in config");
+            std::cerr << "ldpx: Failed to parse array item in config" << std::endl;
             return false;
         }
     }
@@ -161,7 +161,7 @@ bool ldpx::Config::parseArray(yyjson_val *val, LdpLogger &logger)
     return true;
 }
 
-bool ldpx::Config::parseObject(yyjson_val *val, LdpLogger &logger)
+bool ldprt::Config::parseObject(yyjson_val *val)
 {
     _type = LdpConfigType::Object;
     ObjectValue object;
@@ -173,13 +173,13 @@ bool ldpx::Config::parseObject(yyjson_val *val, LdpLogger &logger)
         value = yyjson_obj_iter_get_val(key);
         const char *keyStr = yyjson_get_str(key);
         auto configValue = std::make_unique<Config>();
-        if (configValue->parseValue(value, logger))
+        if (configValue->parseValue(value))
         {
             object.emplace(keyStr, std::move(configValue));
         }
         else
         {
-            logger.error("Failed to parse object item in config for key: %s", keyStr);
+            std::cerr << "ldpx: Failed to parse object item in config for key: " << keyStr << std::endl;
             return false;
         }
     }

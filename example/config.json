@@ -1,0 +1,24 @@
+{
+    "services" : {
+        "myexample_service" : {
+            "module" : "example_service",
+            "settings" : {
+                "key" : "value"
+            },
+            "logger" : {
+                "level" : "debug",
+                "path" : "stderr"
+            }
+        }
+    },
+    "resources" : {
+        "myfifo_resource" : {
+            "provider" : "example_fifo",
+            "properties" : {
+                "maxSize" : 1024,
+                "maxCount" : 10
+            }
+        }
+    }
+}
+

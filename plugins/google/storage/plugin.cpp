@@ -172,7 +172,7 @@ private:
     std::unique_ptr<google::cloud::storage::Client> _client;
 
 public:
-    bool configure(const LdpConfig &config) override
+    bool configure(const LdpConfig::Object &properties) override
     {
         _client = std::make_unique<google::cloud::storage::Client>();
         return true;

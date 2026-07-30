@@ -1,5 +1,5 @@
-#ifndef LDP_LOGGER_HPP
-#define LDP_LOGGER_HPP
+#ifndef LDPRT_LOGGER_HPP
+#define LDPRT_LOGGER_HPP
 
 #include <ldp/framework/logger.hpp>
 
@@ -9,15 +9,19 @@
 #include <iostream>
 #include <fstream>
 
-namespace ldpx
+namespace ldprt
 {
     class Logger : public LdpLogger
     {
     public:
         Logger() = default;
         ~Logger() = default;
-        bool open(const std::string& logPath, bool debug, bool trace);
-        void log(LdpLogLevel level, const char* fmt, ...) override;
+        bool open(const std::string& logPath, spdlog::level::level_enum level);
+        void trace(const char* fmt, ...) override;
+        void debug(const char* fmt, ...) override;
+        void info(const char* fmt, ...) override;
+        void warning(const char* fmt, ...) override;
+        void error(const char* fmt, ...) override;
     private:
         std::ofstream _file;
         std::shared_ptr<spdlog::sinks::ostream_sink_mt> _sink;
@@ -26,4 +30,4 @@ namespace ldpx
     };
 }
 
-#endif // LDP_LOGGER_HPP
+#endif // LDPRT_LOGGER_HPP

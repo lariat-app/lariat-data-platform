@@ -13,7 +13,7 @@ inline LdpLogger *g_pluginLogger = nullptr;
     { \
         INTERFACE##FactoryImpl() = default; \
         ~INTERFACE##FactoryImpl() = default; \
-        INTERFACE *createObject(const LdpConfig &config, LdpLogger &logger) const override \
+        INTERFACE *createObject(const LdpConfig::Object &config, LdpLogger &logger) const override \
         { \
             INTERFACE *result(nullptr); \
             if (!g_pluginLogger) \

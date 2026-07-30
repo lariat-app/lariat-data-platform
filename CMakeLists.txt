@@ -21,10 +21,36 @@ find_package(yyjson CONFIG REQUIRED)
 add_library(ldpcore INTERFACE)
 target_include_directories(ldpcore INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-file(GLOB LDPX_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
-add_executable(ldpx ${LDPX_SOURCES})
-target_include_directories(ldpx PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(ldpx PRIVATE ldpcore spdlog::spdlog yyjson::yyjson)
-
+add_subdirectory(runtime)
 add_subdirectory(example)
 add_subdirectory(plugins)
+
+file(GLOB LDPX_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp")
+add_executable(ldpx ${LDPX_SOURCES})
+target_include_directories(ldpx PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(ldpx PRIVATE ldpruntime)
+
+
+function(ldp_add_service TARGET_NAME)
+    # Define multi-value keywords to parse lists of files and libraries
+    set(oneValueArgs "")
+    set(multiValueArgs SOURCES LIBRARIES)
+    
+    cmake_parse_arguments(ARG "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+
+    # 1. Create the shared library target
+    add_library(${TARGET_NAME} SHARED ${ARG_SOURCES})
+
+    # 2. Link the core library to the plugin
+    target_link_libraries(${TARGET_NAME} PRIVATE ldpcore)
+
+    # 3. Link libraries (only if LIBRARIES argument was provided)
+    if(ARG_LIBRARIES)
+        target_link_libraries(${TARGET_NAME} PRIVATE ${ARG_LIBRARIES})
+    endif()
+
+    # 4. Apply the custom output directory
+    set_target_properties(${TARGET_NAME} PROPERTIES
+        PREFIX "lib"
+    )
+endfunction()

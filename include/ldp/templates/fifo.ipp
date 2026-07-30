@@ -26,6 +26,4 @@ namespace ldp
     };
 }
 
-#define LDP_FIFO_FACTORY(FIFO_IMPL) LDP_RESOURCE_PROVIDER_FACTORY(LdpFifo, ldp::Fifo, FIFO_IMPL)
-
 #endif

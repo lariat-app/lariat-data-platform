@@ -2,8 +2,6 @@
 #define LDP_TEMPLATES_BLOB_IPP
 
 #include <ldp/core/blob.hpp>
-#include <ldp/framework/config.hpp>
-#include <ldp/framework/logger.hpp>
 #include <ldp/resource/provider.hpp>
 
 namespace ldp
