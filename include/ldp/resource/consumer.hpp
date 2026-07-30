@@ -7,12 +7,12 @@
 
 struct LdpResourceConsumer
 {
-    virtual bool connect(LdpConnector &connector) = 0;
+    virtual bool connect(LdpConnector &connector, const LdpConfig::Object &settings) = 0;
 };
 
 struct LdpServiceFactory
 {
-    virtual LdpService *createObject(LdpConnector &connector, LdpLogger &logger) const = 0;
+    virtual LdpService *createObject(LdpConnector &connector, const LdpConfig::Object &settings, LdpLogger &logger) const = 0;
     virtual void destroyObject(LdpService *service) const = 0;
 };
 

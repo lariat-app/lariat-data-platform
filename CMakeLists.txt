@@ -21,10 +21,11 @@ find_package(yyjson CONFIG REQUIRED)
 add_library(ldpcore INTERFACE)
 target_include_directories(ldpcore INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-file(GLOB LDPX_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
-add_executable(ldpx ${LDPX_SOURCES})
-target_include_directories(ldpx PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(ldpx PRIVATE ldpcore spdlog::spdlog yyjson::yyjson)
-
+add_subdirectory(runtime)
 add_subdirectory(example)
 add_subdirectory(plugins)
+
+file(GLOB LDPX_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp")
+add_executable(ldpx ${LDPX_SOURCES})
+target_include_directories(ldpx PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(ldpx PRIVATE ldpruntime)

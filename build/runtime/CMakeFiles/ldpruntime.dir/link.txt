@@ -1,0 +1,2 @@
+/usr/bin/ar qc libldpruntime.a CMakeFiles/ldpruntime.dir/config.cpp.o CMakeFiles/ldpruntime.dir/connector.cpp.o CMakeFiles/ldpruntime.dir/logger.cpp.o CMakeFiles/ldpruntime.dir/runtime.cpp.o
+/usr/bin/ranlib libldpruntime.a
