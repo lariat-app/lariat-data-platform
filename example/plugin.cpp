@@ -88,8 +88,8 @@ private:
         return result;
     }
 
-    size_t _maxCount;
-    size_t _maxSize;
+    size_t _maxCount = 10; // Default maximum number of messages in the queue
+    size_t _maxSize = 1024; // Default maximum size of a message in bytes
     std::mutex _mutex;
     std::queue<std::string> _queue;
 
@@ -97,26 +97,28 @@ public:
     bool configure(const LdpConfig::Object &properties) override
     {
         LDP_DEBUG("example_fifo: processing config properties");
-        int maxSize(1024), maxCount(5);
         LdpConfig::ObjectReader reader(properties);
-        if (reader.getInt("maxSize", maxSize))
+        std::optional<int> maxSize = reader.getInt("max_size");
+        std::optional<int> maxCount = reader.getInt("max_count");
+        
+        if (maxSize.has_value())
         {
-            LDP_TRACE("example_fifo: maxSize: %d", maxSize);
-            _maxSize = static_cast<size_t>(maxSize);
+            LDP_TRACE("example_fifo: 'max_size' property found, value: %d", maxSize.value());
+            _maxSize = static_cast<size_t>(maxSize.value());
         }
         else
         {
-            LDP_WARNING("example_fifo: missing 'maxSize', defaulting to 1024");
+            LDP_TRACE("example_fifo: 'max_size' property not found, using default value: %zu", _maxSize);
         }
 
-        if (reader.getInt("maxCount", maxCount))
+        if (maxCount.has_value())
         {
-            LDP_TRACE("example_fifo: maxCount: %d", maxCount);
-            _maxCount = static_cast<size_t>(maxCount);
+            LDP_TRACE("example_fifo: 'max_count' property found, value: %d", maxCount.value());
+            _maxCount = static_cast<size_t>(maxCount.value());
         }
         else
         {
-            LDP_WARNING("example_fifo: missing 'maxCount', defaulting to 5");
+            LDP_TRACE("example_fifo: 'max_count' property not found, using default value: %zu", _maxCount);
         }
 
         return true;

@@ -4,6 +4,7 @@ class RabbitMQClassicSource : public LdpMessageQueueSource, public amqp::Element
 {
 private:
     std::string _queueName;
+
 public:
     RabbitMQClassicSource(amqp::Client *client, const std::string &queueName)
         : amqp::ElementBase(client), _queueName(queueName)
@@ -19,9 +20,13 @@ public:
             if (envelope.has_value())
             {
                 amqp_envelope_t &env = envelope.value();
-                amqp::Delivery delivery(_client->getConnection(), env.channel, env.delivery_tag);
+                amqp::Delivery delivery(_client->getConnection().getState(), env.channel, env.delivery_tag);
                 callback(static_cast<const uint8_t *>(env.message.body.bytes), env.message.body.len, delivery);
                 amqp_destroy_envelope(&env);
+            }
+            else
+            {
+                LDP_TRACE("RabbitMQClassicSource: no message received from queue: %s", _queueName.c_str());
             }
         }
         else
@@ -35,8 +40,8 @@ public:
 class RabbitMQClassicSink : public LdpMessageQueueSink, public amqp::ElementBase
 {
 private:
-    const std::string _exchangeName = "";
     std::string _queueName;
+
 public:
     RabbitMQClassicSink(amqp::Client *client, const std::string &queueName)
         : amqp::ElementBase(client), _queueName(queueName)
@@ -45,7 +50,7 @@ public:
 
     bool send(const uint8_t *data, size_t size) override
     {
-        const bool result = basicPublish(_exchangeName, _queueName, data, size);
+        const bool result = basicPublish(_defaultExchangeName, _queueName, data, size);
         if (!result)
         {
             LDP_ERROR("RabbitMQClassicSink: failed to send message to queue: %s", _queueName.c_str());
@@ -57,25 +62,52 @@ public:
 class RabbitMQClassic : public ldp::MessageQueue, public amqp::PluginBase
 {
 private:
-    const std::string _queueName;
+    std::string _queueName;
+
 public:
-    bool configure(const LdpConfig &config) override
+    bool configure(const LdpConfig::Object &config) override
     {
         bool result(false);
-        
+        LdpConfig::ObjectReader reader(config);
+        std::optional<LdpConfig::Object> connectionConfig = reader.getObject("connection");
+        if (connectionConfig.has_value())
+        {
+            result = configureConnection(connectionConfig.value(), true);
+            if (result)
+            {
+                std::optional<std::string> queueName = reader.getString("queue_name");
+                result = queueName.has_value();
+                if (result)
+                {
+                    _queueName = queueName.value();
+                }
+                else
+                {
+                    LDP_ERROR("RabbitMQClassic: missing 'queue_name' configuration");
+                }
+            }
+            else
+            {
+                LDP_ERROR("RabbitMQClassic: failed to configure connection");
+            }
+        }
+        else
+        {
+            LDP_ERROR("RabbitMQClassic: missing 'connection' configuration");
+        }
         return result;
     }
 
     LdpMessageQueueSource *createSource() override
     {
-        std::unique_ptr<amqp::Client> client = createClient();
+        std::unique_ptr<amqp::Client> client(createClient());
         std::unique_ptr<RabbitMQClassicSource> source;
         if (client)
         {
-            source = std::make_unique<RabbitMQClassicSource>(client.release(), _queueName);
-            if (!source->basicConsume(_queueName))
+            source.reset(new RabbitMQClassicSource(client.release(), _queueName));
+            if (!source->findQueue(_queueName) || !source->basicConsume(_queueName, false))
             {
-                LDP_ERROR("RabbitMQClassic: failed to start consuming from queue: %s", _queueName.c_str());
+                LDP_ERROR("RabbitMQClassic: failed to initialize source");
                 source.reset();
             }
         }
@@ -84,12 +116,19 @@ public:
 
     LdpMessageQueueSink *createSink() override
     {
-        std::unique_ptr<amqp::Client> client = createClient();
+        std::unique_ptr<amqp::Client> client(createClient());
         std::unique_ptr<RabbitMQClassicSink> sink;
         if (client)
         {
-            sink = std::make_unique<RabbitMQClassicSink>(client.release(), _queueName);
+            sink.reset(new RabbitMQClassicSink(client.release(), _queueName));
+            if (!sink->findQueue(_queueName))
+            {
+                LDP_ERROR("RabbitMQClassic: failed to initialize sink");
+                sink.reset();
+            }
         }
         return sink.release();
     }
 };
+
+LDP_EXPORT_MESSAGE_QUEUE(RabbitMQClassic)

@@ -69,6 +69,8 @@ inline LdpLogger *g_pluginLogger = nullptr;
 
 #define LDP_EXPORT_FIFO(FIFO_TYPE) LDP_EXPORT_PLUGIN(LdpFifo, ldp::Fifo, FIFO_TYPE)
 #define LDP_EXPORT_BLOB_STORAGE(BLOB_STORAGE_TYPE) LDP_EXPORT_PLUGIN(LdpBlobStorage, ldp::BlobStorage, BLOB_STORAGE_TYPE)
+#define LDP_EXPORT_MESSAGE_QUEUE(MESSAGE_QUEUE_TYPE) LDP_EXPORT_PLUGIN(LdpMessageQueue, ldp::MessageQueue, MESSAGE_QUEUE_TYPE)
+#define LDP_EXPORT_MESSAGE_ROUTER(MESSAGE_ROUTER_TYPE) LDP_EXPORT_PLUGIN(LdpMessageRouter, ldp::MessageRouter, MESSAGE_ROUTER_TYPE)
 
 #define LDP_ERROR(fmt,...) g_pluginLogger->error(fmt, ##__VA_ARGS__)
 #define LDP_WARNING(fmt,...) g_pluginLogger->warning(fmt, ##__VA_ARGS__)

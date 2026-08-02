@@ -28,7 +28,7 @@
 struct LdpMessageDelivery
 {
     virtual void acknowledge() = 0;
-    virtual void reject() = 0;
+    virtual void reject(bool requeue = true) = 0;
 };
 
 struct LdpMessageQueueSource : LdpObject<LdpMessageQueueSource> {
