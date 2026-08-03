@@ -41,4 +41,9 @@ struct LdpObject
     virtual ~LdpObject() = default;
 };
 
+struct LdpObjectPool
+{
+
+};
+
 #endif
