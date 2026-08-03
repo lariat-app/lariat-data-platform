@@ -28,6 +28,7 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -70,35 +71,71 @@ struct LdpConfig
     {
     public:
         ObjectReader(const Object &object) : _object(object) {}
-        bool getInt(const std::string_view &key, int &value) const
+        std::optional<int> getInt(const std::string_view &key) const
         {
             const LdpConfig *config(nullptr);
-            return getItem(key, &config) && config->getInt(value);
+            std::optional<int> result(std::nullopt);
+            int value;
+            if (getItem(key, &config) && config->getInt(value))
+            {
+                result = value;
+            }
+            return result;
         }
-        bool getFloat(const std::string_view &key, float &value) const
+        std::optional<float> getFloat(const std::string_view &key) const
         {
             const LdpConfig *config(nullptr);
-            return getItem(key, &config) && config->getFloat(value);
+            std::optional<float> result(std::nullopt);
+            float value;
+            if (getItem(key, &config) && config->getFloat(value))
+            {
+                result = value;
+            }
+            return result;
         }
-        bool getString(const std::string_view &key, std::string_view &value) const
+        std::optional<std::string> getString(const std::string_view &key) const
         {
             const LdpConfig *config(nullptr);
-            return getItem(key, &config) && config->getString(value);
+            std::optional<std::string> result(std::nullopt);
+            std::string_view temp;
+            if (getItem(key, &config) && config->getString(temp))
+            {
+                result = std::string(temp);
+            }
+            return result;
         }
-        bool getBool(const std::string_view &key, bool &value) const
+        std::optional<bool> getBool(const std::string_view &key) const
         {
             const LdpConfig *config(nullptr);
-            return getItem(key, &config) && config->getBool(value);
+            std::optional<bool> result(std::nullopt);
+            bool value;
+            if (getItem(key, &config) && config->getBool(value))
+            {
+                result = value;
+            }
+            return result;
         }
-        bool getArray(const std::string_view &key, Array &value) const
+        std::optional<Array> getArray(const std::string_view &key) const
         {
             const LdpConfig *config(nullptr);
-            return getItem(key, &config) && config->getArray(value);
+            std::optional<Array> result(std::nullopt);
+            Array value;
+            if (getItem(key, &config) && config->getArray(value))
+            {
+                result = value;
+            }
+            return result;
         }
-        bool getObject(const std::string_view &key, Object &value) const
+        std::optional<Object> getObject(const std::string_view &key) const
         {
             const LdpConfig *config(nullptr);
-            return getItem(key, &config) && config->getObject(value);
+            std::optional<Object> result(std::nullopt);
+            Object value;
+            if (getItem(key, &config) && config->getObject(value))
+            {
+                result = value;
+            }
+            return result;
         }
         bool hasKey(const std::string_view &key) const
         {
@@ -125,35 +162,74 @@ struct LdpConfig
     {
     public:
         ArrayReader(const Array &array) : _array(array) {}
-        bool getInt(size_t index, int &value) const
+        std::optional<int> getInt(size_t index) const
         {
             const LdpConfig *config(nullptr);
-            return getItem(index, &config) && config->getInt(value);
+            std::optional<int> result(std::nullopt);
+            int value;
+            if (getItem(index, &config) && config->getInt(value))
+            {
+                result = value;
+            }
+            return result;
         }
-        bool getFloat(size_t index, float &value) const
+
+        std::optional<float> getFloat(size_t index) const
         {
             const LdpConfig *config(nullptr);
-            return getItem(index, &config) && config->getFloat(value);
+            std::optional<float> result(std::nullopt);
+            float value;
+            if (getItem(index, &config) && config->getFloat(value))
+            {
+                result = value;
+            }
+            return result;
         }
-        bool getString(size_t index, std::string_view &value) const
+
+        std::optional<std::string> getString(size_t index) const
         {
             const LdpConfig *config(nullptr);
-            return getItem(index, &config) && config->getString(value);
+            std::optional<std::string> result(std::nullopt);
+            std::string_view value;
+            if (getItem(index, &config) && config->getString(value))
+            {
+                result = std::string(value);
+            }
+            return result;
         }
-        bool getBool(size_t index, bool &value) const
+
+        std::optional<bool> getBool(size_t index) const
         {
             const LdpConfig *config(nullptr);
-            return getItem(index, &config) && config->getBool(value);
+            std::optional<bool> result(std::nullopt);
+            bool value;
+            if (getItem(index, &config) && config->getBool(value))
+            {
+                result = value;
+            }
+            return result;
         }
-        bool getArray(size_t index, Array &value) const
+
+        std::optional<Array> getArray(size_t index) const
         {
             const LdpConfig *config(nullptr);
-            return getItem(index, &config) && config->getArray(value);
+            Array value;
+            if (getItem(index, &config) && config->getArray(value))
+            {
+                return value;
+            }
+            return std::nullopt;
         }
-        bool getObject(size_t index, Object &value) const
+        
+        std::optional<Object> getObject(size_t index) const
         {
             const LdpConfig *config(nullptr);
-            return getItem(index, &config) && config->getObject(value);
+            Object value;
+            if (getItem(index, &config) && config->getObject(value))
+            {
+                return value;
+            }
+            return std::nullopt;
         }
         size_t size() const
         {

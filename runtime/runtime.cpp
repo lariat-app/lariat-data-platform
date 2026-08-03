@@ -81,16 +81,21 @@ bool ldprt::Runtime::readConfig(const std::string &configPath, LdpConfig::Object
 bool ldprt::Runtime::readLoggerConfig(LdpConfig::ObjectReader &reader, const std::string &serviceName, LdpConfig::Object &loggerConfig)
 {
     bool result(false);
-    LdpConfig::Object serviceConfigs;
-    if (reader.getObject("services", serviceConfigs))
+    std::optional<LdpConfig::Object> serviceConfigs = reader.getObject("services");
+    if (serviceConfigs.has_value())
     {
-        LdpConfig::ObjectReader serviceConfigsReader(serviceConfigs);
-        LdpConfig::Object serviceConfig;
-        if (serviceConfigsReader.getObject(serviceName, serviceConfig))
+        LdpConfig::ObjectReader serviceConfigsReader(serviceConfigs.value());
+        std::optional<LdpConfig::Object> serviceConfig = serviceConfigsReader.getObject(serviceName);
+        if (serviceConfig.has_value())
         {
-            LdpConfig::ObjectReader serviceConfigReader(serviceConfig);
-            result = serviceConfigReader.getObject("logger", loggerConfig);
-            if (!result)
+            LdpConfig::ObjectReader serviceConfigReader(serviceConfig.value());
+            std::optional<LdpConfig::Object> loggerConfigTemp = serviceConfigReader.getObject("logger");
+            if (loggerConfigTemp.has_value())
+            {
+                result = true;
+                loggerConfig = loggerConfigTemp.value();
+            }
+            else
             {
                 std::cerr << "ldprt::Runtime: Missing 'logger' configuration for service: " << serviceName << std::endl;
             }
@@ -111,36 +116,37 @@ bool ldprt::Runtime::setupLogger(const LdpConfig::Object &loggerConfig)
 {
     bool result(false);
     LdpConfig::ObjectReader loggerConfigReader(loggerConfig);
-    std::string_view logPath;
-    std::string_view logLevel;
-    if (loggerConfigReader.getString("path", logPath) && loggerConfigReader.getString("level", logLevel))
+    std::optional<std::string> logPath = loggerConfigReader.getString("path");
+    std::optional<std::string> logLevel = loggerConfigReader.getString("level");
+    if (logPath.has_value() && logLevel.has_value())
     {
+        const std::string &levelStr = logLevel.value();
         spdlog::level::level_enum level = spdlog::level::info;
-        if (logLevel == "trace")
+        if (levelStr == "trace")
         {
             level = spdlog::level::trace;
         }
-        else if (logLevel == "debug")
+        else if (levelStr == "debug")
         {
             level = spdlog::level::debug;
         }
-        else if (logLevel == "info")
+        else if (levelStr == "info")
         {
             level = spdlog::level::info;
         }
-        else if (logLevel == "warning")
+        else if (levelStr == "warning")
         {
             level = spdlog::level::warn;
         }
-        else if (logLevel == "error")
+        else if (levelStr == "error")
         {
             level = spdlog::level::err;
         }
         else
         {
-            std::cerr << "ldprt::Runtime: Invalid log level: " << logLevel << ". Defaulting to 'info'." << std::endl;
+            std::cerr << "ldprt::Runtime: Invalid log level: " << levelStr << ". Defaulting to 'info'." << std::endl;
         }
-        result = _logger.open(std::string(logPath), level);
+        result = _logger.open(logPath.value(), level);
     }
     else
     {
@@ -152,8 +158,13 @@ bool ldprt::Runtime::setupLogger(const LdpConfig::Object &loggerConfig)
 bool ldprt::Runtime::readResourcesConfig(LdpConfig::ObjectReader &reader, LdpConfig::Object &resourcesConfig)
 {
     bool result(false);
-    result = reader.getObject("resources", resourcesConfig);
-    if (!result)
+    std::optional<LdpConfig::Object> resourcesConfigOpt = reader.getObject("resources");
+    if (resourcesConfigOpt.has_value())
+    {
+        resourcesConfig = resourcesConfigOpt.value();
+        result = true;
+    }
+    else
     {
         _logger.error("ldprt::Runtime: missing 'resources' configuration");
     }
@@ -163,14 +174,19 @@ bool ldprt::Runtime::readResourcesConfig(LdpConfig::ObjectReader &reader, LdpCon
 bool ldprt::Runtime::readServiceConfig(LdpConfig::ObjectReader &reader, const std::string &serviceName, LdpConfig::Object &serviceConfig)
 {
     bool result(false);
-    LdpConfig::Object servicesConfig;
-    if (reader.getObject("services", servicesConfig))
+    std::optional<LdpConfig::Object> servicesConfigOpt = reader.getObject("services");
+    if (servicesConfigOpt.has_value())
     {
-        LdpConfig::ObjectReader servicesConfigReader(servicesConfig);
-        result = servicesConfigReader.getObject(serviceName, serviceConfig);
-        if (!result)
+        LdpConfig::ObjectReader servicesConfigReader(servicesConfigOpt.value());
+        std::optional<LdpConfig::Object> serviceConfigOpt = servicesConfigReader.getObject(serviceName);
+        if (serviceConfigOpt.has_value())
         {
-            _logger.error("ldprt::Runtime: Missing configuration for service: {}", serviceName);
+            serviceConfig = serviceConfigOpt.value();
+            result = true;
+        }
+        else
+        {
+            _logger.error("ldprt::Runtime: Missing configuration for service: %s", serviceName.c_str());
         }
     }
     else
@@ -184,16 +200,17 @@ bool ldprt::Runtime::setupService(const LdpConfig::Object &serviceConfig)
 {
     bool result(false);
     LdpConfig::ObjectReader serviceConfigReader(serviceConfig);
-    std::string_view moduleView;
-    if (serviceConfigReader.getString("module", moduleView))
+    std::optional<std::string> moduleOpt = serviceConfigReader.getString("module");
+    if (moduleOpt.has_value())
     {
-        std::string moduleName(moduleView);
+        std::string moduleName(moduleOpt.value());
         std::string libraryPath("lib" + moduleName + ldprt::Library::Extension());
         if (_serviceModule.load<LdpServiceFactory>(libraryPath, _logger))
         {
-            LdpConfig::Object serviceSettings;
-            if (serviceConfigReader.getObject("settings", serviceSettings))
+            std::optional<LdpConfig::Object> serviceSettingsOpt = serviceConfigReader.getObject("settings");
+            if (serviceSettingsOpt.has_value())
             {
+                LdpConfig::Object &serviceSettings = serviceSettingsOpt.value();
                 LdpServiceFactory *serviceFactory = _serviceModule.getFactory<LdpServiceFactory>(_logger);
                 if (serviceFactory)
                 {

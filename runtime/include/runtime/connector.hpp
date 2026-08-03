@@ -51,7 +51,7 @@ namespace ldprt
     {
     private:
         void *getSymbol(const std::string &name);
-        std::variant<std::monostate, LdpServiceFactory *, LdpFifoFactory *, LdpBlobStorageFactory*> _factory;
+        std::variant<std::monostate, LdpServiceFactory *, LdpFifoFactory *, LdpBlobStorageFactory*, LdpMessageQueueFactory *, LdpMessageRouterFactory *> _factory;
         std::unique_ptr<LibraryHandle, std::function<void(LibraryHandle*)>> _handle{nullptr, [](LibraryHandle* handle) { DLCLOSE(handle); }};
 
     public:
@@ -110,37 +110,37 @@ namespace ldprt
         {
             _logger->info("ldprt::Connector: acquiring %s resource: %s", type.c_str(), name.c_str());
             std::unique_ptr<Resource, std::function<void(Resource*)>> result(nullptr, [](Resource *resource) {});
-            LdpConfig::Object resourceConfig;
-            if (_resourceConfigsReader->getObject(name, resourceConfig))
+            std::optional<LdpConfig::Object> resourceConfig = _resourceConfigsReader->getObject(name);
+            if (resourceConfig.has_value())
             {
-                LdpConfig::ObjectReader resourceConfigReader(resourceConfig);
-                std::string_view providerView;
-                if (resourceConfigReader.getString("provider", providerView))
+                LdpConfig::ObjectReader resourceConfigReader(resourceConfig.value());
+                std::optional<std::string> provider;
+                provider = resourceConfigReader.getString("provider");
+                if (provider.has_value())
                 {
-                    std::string provider(providerView);
-                    LdpConfig::Object properties;
-                    if (resourceConfigReader.getObject("properties", properties))
+                    std::optional<LdpConfig::Object> properties = resourceConfigReader.getObject("properties");
+                    if (properties.has_value())
                     {
-                        Library *plugin = getLibrary<Factory>(provider);
+                        Library *plugin = getLibrary<Factory>(provider.value());
                         if (plugin)
                         {
                             Factory *factory = plugin->getFactory<Factory>(*_logger);
                             if (factory)
                             {
                                 result = std::unique_ptr<Resource, std::function<void(Resource*)>>(
-                                    factory->createObject(properties, *_logger), [factory](Resource* resource)
+                                    factory->createObject(properties.value(), *_logger), [factory](Resource* resource)
                                 {
                                     factory->destroyObject(resource);
                                 });
                             }
                             else
                             {
-                                _logger->error("ldprt::Connector: failed to get factory for provider: %s", provider.c_str());
+                                _logger->error("ldprt::Connector: failed to get factory for provider: %s", provider.value().c_str());
                             }
                         }
                         else
                         {
-                            _logger->error("ldprt::Connector: failed to find Library for provider: %s", provider.c_str());
+                            _logger->error("ldprt::Connector: failed to find Library for provider: %s", provider.value().c_str());
                         }
                     }
                     else
@@ -195,6 +195,8 @@ namespace ldprt
         void setup(const LdpConfig::Object& resourceConfigs, LdpLogger &logger);
         LdpFifo::Ptr acquireFifo(const std::string &name) override;
         LdpBlobStorage::Ptr acquireBlobStorage(const std::string &name) override;
+        LdpMessageQueue::Ptr acquireMessageQueue(const std::string &name) override;
+        LdpMessageRouter::Ptr acquireMessageRouter(const std::string &name) override;
     };
 }
 

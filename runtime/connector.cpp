@@ -65,3 +65,13 @@ LdpBlobStorage::Ptr ldprt::Connector::acquireBlobStorage(const std::string &name
 {
     return acquireResource<LdpBlobStorageFactory, LdpBlobStorage>("LdpBlobStorage", name);
 }
+
+LdpMessageQueue::Ptr ldprt::Connector::acquireMessageQueue(const std::string &name)
+{
+    return acquireResource<LdpMessageQueueFactory, LdpMessageQueue>("LdpMessageQueue", name);
+}
+
+LdpMessageRouter::Ptr ldprt::Connector::acquireMessageRouter(const std::string &name)
+{
+    return acquireResource<LdpMessageRouterFactory, LdpMessageRouter>("LdpMessageRouter", name);
+}

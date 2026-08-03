@@ -13,10 +13,20 @@ process of developing services is relatively straightforward:
 class MyService : public ldp::Service
 {
 private:
-    // this is a resource we will need in our service
+    /**
+     * All resources and elements will have the type ObjectType::Ptr, 
+     * which is an alias for a std::unique_ptr. This means that these 
+     * objects cannot be copied, and they do not need to be destroyed 
+     * explicitly by the service. While it is technically possible to 
+     * have a destructor MyService::~MyService(), it is safer to just 
+     * use member types that destruct on their own. Elements must be 
+     * declared after the resources that create them in order for the 
+     * memory manager to properly deallocate them.
+     */
     LdpBlobStorage::Ptr _myBlobStorage;
+    LdpBlobStorageSink::Ptr _myBlobStorageSink;
 public:
-    bool connect(LdpConnector& connector) override
+    bool connect(LdpConnector& connector, const LdpConfig::Object& settings) override
     {
         bool result(true);
         
@@ -24,22 +34,64 @@ public:
         _myBlobStorage = connector.acquireBlobStorage("my_blob_storage");
         if (!_myBlobStorage)
         {
+            /**
+             * It is critical to check if the resource is a nullptr, 
+             * as the service will trigger a segfault if it attempts 
+             * to do anything with it. It is best to log an error and 
+             * return false from the connect function, as the runtime 
+             * is designed to deal with such conditions.  
+             */
             result = false;
             LDP_ERROR("MyService: failed to get blob storage resource \"my_blob_storage\"");
         }
 
+        /**
+         * Elements can also be constructed here, but the _myBlobStorage 
+         * object will remain valid until after the shutdown() call. In 
+         * some cases it is easier to construct them on the fly as they 
+         * are needed, but it might be cleaner to do it here, as it will 
+         * allow the connect() call to fail, and the runtime will exit 
+         * before attempting to call launch().
+         */
+        _myBlobStorageSink = _myBlobStorage->acquireSink();
+        if (!_myBlobStorageSink)
+        {
+            result = false;
+            LDP_ERROR("MyService: failed to create sink element from resource \"my_blob_storage\"");
+        }
         return result;
     }
 
     int launch() override
     {
-        // do something that blocks until shutdown
+        /**
+         * This should be a blocking call that does not unblock until 
+         * shutdown() is called or a fatal error is encountered. For 
+         * services using libevent, this is the perfect place to put 
+         * event_base_dispatch(). If gRPC or some other transport that 
+         * relies on background processing is used, this can be used 
+         * either for idle work, or thread_sleep until the shutdown() 
+         * call wakes it up. The int returned here will be treated as 
+         * an exit code for the process. If it is anything other than 
+         * zero, the runtime will interpret it as an error and log it 
+         * accordingly. 
+         */
         return 0;
     }
 
     void shutdown() override
     {
-        // unblock the loop started in launch() 
+        /**
+         * The runtime uses this function to tell the service to stop 
+         * running. The runtime will call shutdown() and then wait for 
+         * the launch() function to return its status code. This will 
+         * never be called for a launch() function that exits on its 
+         * own. It is used to give services a chance to gracefully exit 
+         * when a signal is received. Any errors that occur here can 
+         * be logged, but this will be invisible to the runtime.It is 
+         * critical that launch() exits after shutdown(), otherwise 
+         * the runtime will hang.
+         */ 
     }
 };
 
@@ -53,16 +105,16 @@ TODO: cmake stuff
 Most developers will only need to use plugins, but if one of the two 
 statements is true:
 
-1. You need a cloud resource that is not supported by one an existing 
-plugin.
-2. You want to modify a plugin to support a specific feature.
+1. You need  resource that is not supported by an existing plugin.
+2. You want to modify a plugin to include a specific feature.
 
 Then this might be helpful. A plugin that is modified or implemented 
 from scratch can be either maintained privately, or contributed to the 
 public repository via a PR. Some communication with the maintainers is 
 appreciated, but in general, a plugin that is well written, consistent 
 with the interface, and licensed appropriately, will be accepted into 
-the project.
+the project. Interface changes can be included provided that they do 
+not break existing plugins.
 
 A plugin should implement a single interface, for this example we will 
 use `LdpBlobStorage`:
@@ -111,15 +163,40 @@ public:
 // ldp::BlobStorage is a template for LdpBlobStorage
 class MyBlobStorage : public ldp::BlobStorage
 {
-    bool configure(const LdpConfig& config)
+private:
+    // this is where implementation specific objects live
+public:
+    bool configure(const LdpConfig::Object& properties)
     {
-        // Do something with the config
+        /**
+         * Use the properties to initialize the implementation specific 
+         * objects. This is separate from the constructor call so the 
+         * best way to handle this is to construct them such that they 
+         * have sane defaults and no exceptions, and allow them to fail 
+         * during this initialization call. 
+         */
         return true;
     }
 
     LdpBlobSource *createBlobSource() override
     {
-        new
+        /**
+         * This is an empty constructor for example purposes, but in 
+         * most of the plugins, this function will pass some data from 
+         * the private objects to the constructor, and include logic 
+         * to check if the elements are actually initialized. In the 
+         * event that the plugin was successfully constructed but is 
+         * failing to construct elements, the best thing to do is log 
+         * the error, delete the element, and return nullptr. This is 
+         * handled cleanly by the service connector, which will also 
+         * log an error when it receives a nullptr from the plugin.
+         */
+        new MyBlobSource();
+    }
+
+    LdpBlobSink *createBlobSink() override
+    {
+
     }
 };
 
@@ -163,3 +240,52 @@ Contributions to the runtime via issues and PRs are always welcome, as
 the existing runtime is meant to be sufficient, not perfect. But they 
 will be treated with a higher level of scrutiny than a plugin, as they 
 have a more significant impact on the entire platform.
+
+## Logging Guidelines
+
+Both plugins and services have access to the runtime logger via the 
+following macros:
+
+`LDP_ERROR()` - something bad happened, we can't do what we need to 
+do. These messages are used when a service fails to load, an element 
+can't be constructed, or some operational failure occurs while using 
+them.
+
+`LDP_WARNING()` - something bad happened, but we might still be able 
+to do what we need to do. For instance, a plugin might receive a bad 
+value for a property, and use a default instead. This might not stop 
+the plugin from functioning, but a service developer will want to be 
+aware that there is a problem with their configuration.
+
+`LDP_INFO()` - something important happened and we want everyone to 
+know about it. A major state change in the runtime, a plugin loading 
+for the first time, or something else that indicated a major operation 
+completed successfully.
+
+`LDP_DEBUG()` - something happened that we don't need to know about 
+unless we are looking for an error. Major function steps, creating new 
+elements, or anything else that helps track a point of failure.
+
+`LDP_TRACE()` - something happened that we don't need to know about 
+unless we need specific information about an error. Following branch 
+logic, recording function parameters, or any other information that 
+would be helpful in understanding why a function might have failed.
+
+While these guidelines are requirements for plugin developers, they 
+are merely suggestions for service developers. There is admittedly a 
+gray area between debug and trace, but in general, plugin developers 
+should avoid crowding log files. Some helpful examples:
+
++ For a loop, use `LDP_TRACE` to record the beginning and end of the 
+loop. If an error occurs durring the loop, log it, but otherwise, it 
+should not be necessary to log every single iteration.
+
++ For credentials, do not record passwords or sensitive information 
+using `LDP_TRACE`. You can log the length of the string and maybe the 
+address of the `char*` pointer to check for a nullptr, but service 
+developers should not see plugins logging their plaintext passwords.
+
++ For errors that do not necessarily cause immediate problems but may 
+lead to critical problems later, such as resource leaks or connections 
+breaking, use `LDP_WARNING` to record the incident, then `LDP_ERROR` 
+when the critical error condition has been reached.

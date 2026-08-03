@@ -202,16 +202,16 @@ private:
     {
         bool result(false);
         LdpConfig::ObjectReader reader(credentials);
-        LdpConfig::Object providerObject;
-        if (reader.getObject("static", providerObject))
+        std::optional<LdpConfig::Object> providerObjectOpt = reader.getObject("static");
+        if (providerObjectOpt.has_value())
         {
-            std::string_view accessKey;
-            std::string_view secretKey;
-            LdpConfig::ObjectReader staticReader(providerObject);
-            if (staticReader.getString("access_key", accessKey) && staticReader.getString("secret_key", secretKey))
+            LdpConfig::ObjectReader providerObjectReader(providerObjectOpt.value());
+            std::optional<std::string> accessKey = providerObjectReader.getString("access_key");
+            std::optional<std::string> secretKey = providerObjectReader.getString("secret_key");
+            if (accessKey.has_value() && secretKey.has_value())
             {
                 // TODO: session token support
-                _credentials = std::make_unique<minio::creds::StaticProvider>(std::string(accessKey), std::string(secretKey));
+                _credentials = std::make_unique<minio::creds::StaticProvider>(accessKey.value(), secretKey.value());
                 result = true;
             }
             else
@@ -232,12 +232,12 @@ public:
         bool result(false);
         LdpConfig::Object configObject;
         LdpConfig::ObjectReader reader(properties);
-        std::string_view baseUrlString;
+        std::optional<std::string> baseUrlString = reader.getString("base_url");
         minio::s3::BaseUrl baseUrl;
-        if (reader.getString("base_url", baseUrlString) && configureBaseUrl(baseUrlString, baseUrl))
+        if (baseUrlString.has_value() && configureBaseUrl(baseUrlString.value(), baseUrl))
         {
-            LdpConfig::Object credentials;
-            if (reader.getObject("credentials", credentials) && configureCredentials(credentials))
+            std::optional<LdpConfig::Object> credentialsOpt = reader.getObject("credentials");
+            if (credentialsOpt.has_value() && configureCredentials(credentialsOpt.value()))
             {
                 _client = std::make_unique<minio::s3::Client>(baseUrl, _credentials.get());
                 if (_client)
