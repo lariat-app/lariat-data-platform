@@ -1,172 +1,59 @@
-/* Lariat Data Platform - MinIO Plugin
+/*
+ * Copyright (c) 2026 Maxtek Consulting, LLC
  *
- * Copyright (C) 2026 Maxtek Consulting
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
  *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU Lesser General Public License for more details.
- *
- * You should have received a copy of the GNU Lesser General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
  */
 
-#include <ldp_plugin.hpp>
+#include <minio.hpp>
 
-#include <cstring>
-
-#include <miniocpp/client.h>
-
-class MinioBlobSource : public LdpBlobSource
+static std::chrono::system_clock::time_point isoToTimePoint(const std::string& isoTime)
 {
-private:
-    minio::s3::Client &_client;
-    LdpLogger &_logger;
-
-    bool read(const std::string_view &bucket, const std::string_view &key, minio::s3::GetObjectArgs &args)
-    {
-        bool result(false);
-        args.bucket = std::string(bucket);
-        args.object = std::string(key);
-        auto response = _client.GetObject(args);
-        if (response)
-        {
-            result = true;
-        }
-        else
-        {
-            _logger.error("minio: Failed to read object: %s", response.Error().String());
-        }
-        return result;
+    int y, m, d, hr, min, sec;
+    
+    const int parsed = std::sscanf(isoTime.c_str(), "%d-%d-%dT%d:%d:%dZ", &y, &m, &d, &hr, &min, &sec);
+    if (parsed != 6) {
+        LDP_WARNING("isoToTimePoint: %d fields missing from time value", 6 - parsed);
     }
 
-public:
-    MinioBlobSource(minio::s3::Client &client, LdpLogger &logger) : _client(client), _logger(logger) {}
-
-    bool read(const std::string_view &bucket, const std::string_view &key, uint8_t *buffer, size_t maxSize, size_t &actualSize) override
-    {
-        minio::s3::GetObjectArgs args;
-        actualSize = 0;
-        args.datafunc = [&buffer, maxSize, &actualSize](minio::http::DataFunctionArgs dataArgs)
-        {
-            bool result(false);
-            if ((actualSize + dataArgs.datachunk.size()) <= maxSize)
-            {
-                std::memcpy(buffer + actualSize, dataArgs.datachunk.data(), dataArgs.datachunk.size());
-                actualSize += dataArgs.datachunk.size();
-                result = true;
-            }
-            return result;
-        };
-        return read(bucket, key, args); // Return true if the read operation was successful, false otherwise.
+    if (m < 1 || m > 12 || d < 1 || d > 31 || hr < 0 || hr > 23 || min < 0 || min > 59 || sec < 0 || sec > 60) {
+        LDP_WARNING("isoToTimePoint: one or more time fields is not within its valid range");
     }
 
-    bool read(const std::string_view &bucket, const std::string_view &key, std::ostream &output) override
-    {
-        minio::s3::GetObjectArgs args;
-        args.datafunc = [&output](minio::http::DataFunctionArgs dataArgs)
-        {
-            output.write(dataArgs.datachunk.data(), dataArgs.datachunk.size());
-            return true; // Continue reading
-        };
-        return read(bucket, key, args); // Return true if the read operation was successful, false otherwise.
-    }
-};
+    y -= m <= 2;
+    const int era = (y >= 0 ? y : y - 399) / 400;
+    const unsigned yoe = static_cast<unsigned>(y - era * 400);           // Year of era [0, 399]
+    const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1; // Day of year [0, 365]
+    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;          // Day of era
+    
+    const long long days_since_epoch = static_cast<long long>(era) * 146097 + static_cast<long long>(doe) - 719468;
 
-class MinioBlobSink : public LdpBlobSink
-{
-private:
-    minio::s3::Client &_client;
-    LdpLogger &_logger;
-    bool write(const std::string_view &bucket, const std::string_view &key, minio::s3::PutObjectArgs &args)
-    {
-        bool result(false);
-        args.bucket = std::string(bucket);
-        args.object = std::string(key);
-        auto response = _client.PutObject(args);
-        if (response)
-        {
-            result = true;
-        }
-        else
-        {
-            _logger.error("minio: Failed to write object: %s", response.Error().String());
-        }
-        return result;
-    }
+    const long long total_seconds = (days_since_epoch * 86400) + (hr * 3600) + (min * 60) + sec;
 
-public:
-    MinioBlobSink(minio::s3::Client &client, LdpLogger &logger) : _client(client), _logger(logger) {}
-
-    bool write(const std::string_view &bucket, const std::string_view &key, const uint8_t *buffer, size_t size) override
-    {
-        minio::s3::PutObjectArgs args;
-        args.buf = reinterpret_cast<char *>(const_cast<uint8_t *>(buffer));
-        args.size = size;
-        return write(bucket, key, args); // Return true if the write operation was successful, false otherwise.
-    }
-
-    bool write(const std::string_view &bucket, const std::string_view &key, std::istream &input) override
-    {
-        // Implement the logic to write data to MinIO using the provided input stream.
-        minio::s3::PutObjectArgs args;
-        args.stream = &input;
-        return write(bucket, key, args);
-    }
-};
-
-class MinioBlobClient : public LdpBlobClient
-{
-private:
-    minio::s3::Client &_client;
-    LdpLogger &_logger;
-    bool presign(const std::string_view &bucket, const std::string_view &key, minio::s3::GetPresignedObjectUrlArgs &args, Callback callback)
-    {
-        bool result(false);
-        args.bucket = std::string(bucket);
-        args.object = std::string(key);
-        auto response = _client.GetPresignedObjectUrl(args);
-        if (response)
-        {
-            callback(response.url);
-            result = true;
-        }
-        else
-        {
-            _logger.error("minio: Failed to generate presigned URL: %s", response.Error().String());
-        }
-        return result;
-    }
-
-public:
-    MinioBlobClient(minio::s3::Client &client, LdpLogger &logger) : _client(client), _logger(logger) {}
-    bool presignDownload(const std::string_view &bucket, const std::string_view &key, Callback callback, size_t expiration = LDP_BLOB_DEFAULT_EXPIRATION) override
-    {
-        minio::s3::GetPresignedObjectUrlArgs args;
-        args.method = minio::http::Method::kGet;
-        return presign(bucket, key, args, callback); // Return true if the presigned URL was generated successfully, false otherwise.
-    }
-
-    bool presignUpload(const std::string_view &bucket, const std::string_view &key, Callback callback, size_t expiration = LDP_BLOB_DEFAULT_EXPIRATION) override
-    {
-        minio::s3::GetPresignedObjectUrlArgs args;
-        args.method = minio::http::Method::kPut;
-        return presign(bucket, key, args, callback); // Return true if the presigned URL was generated successfully, false otherwise.
-    }
-};
+    return std::chrono::system_clock::time_point(std::chrono::seconds(total_seconds));
+}
 
 class MinioBlobStorage : public ldp::BlobStorage
 {
 private:
     std::unique_ptr<minio::creds::Provider> _credentials;
     std::unique_ptr<minio::s3::Client> _client;
-    LdpLogger *_logger;
-    bool configureBaseUrl(const std::string_view &baseUrl, minio::s3::BaseUrl &outBaseUrl)
+    bool configureBaseUrl(const std::string &baseUrl, minio::s3::BaseUrl &outBaseUrl)
     {
         bool result(false);
         if (!baseUrl.empty())
@@ -259,23 +146,12 @@ public:
             LDP_ERROR("minio: Failed to configure MinIO plugin: Failed to process 'base_url'");
         }
         return result;
-}
+    }
 
-LdpBlobSource *createSource() override
-{
-    return new MinioBlobSource(*_client, *_logger);
-}
-
-LdpBlobSink *createSink() override
-{
-    return new MinioBlobSink(*_client, *_logger);
-}
-
-LdpBlobClient *createClient() override
-{
-    return new MinioBlobClient(*_client, *_logger);
-}
-}
-;
+    LdpBlobStorageClient *createClient() override
+    {
+        return new MinioBlobStorageClient(*_client);
+    }
+};
 
 LDP_EXPORT_BLOB_STORAGE(MinioBlobStorage)

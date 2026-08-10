@@ -56,11 +56,6 @@ void ldprt::Connector::setup(const LdpConfig::Object& resourceConfigs, LdpLogger
     _resourceConfigsReader = std::make_unique<LdpConfig::ObjectReader>(_resourceConfigs);
 }
 
-LdpFifo::Ptr ldprt::Connector::acquireFifo(const std::string &name)
-{
-    return acquireResource<LdpFifoFactory, LdpFifo>("LdpFifo", name);
-}
-
 LdpBlobStorage::Ptr ldprt::Connector::acquireBlobStorage(const std::string &name)
 {
     return acquireResource<LdpBlobStorageFactory, LdpBlobStorage>("LdpBlobStorage", name);

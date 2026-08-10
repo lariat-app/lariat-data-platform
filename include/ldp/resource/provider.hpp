@@ -26,9 +26,7 @@
 
 #include <ldp/framework/config.hpp>
 #include <ldp/framework/logger.hpp>
-#include <ldp/core/blob.hpp>
-#include <ldp/core/fifo.hpp>
-#include <ldp/core/blob.hpp>
+#include <ldp/core/object.hpp>
 #include <ldp/core/message.hpp>
 
 struct LdpResourceProvider
@@ -36,16 +34,10 @@ struct LdpResourceProvider
     virtual bool configure(const LdpConfig::Object &config) = 0;
 };
 
-struct LdpFifoFactory
+struct LdpObjectStorageFactory
 {
-    virtual LdpFifo *createObject(const LdpConfig::Object &config, LdpLogger &logger) const = 0;
-    virtual void destroyObject(LdpFifo *fifo) const = 0;
-};
-
-struct LdpBlobStorageFactory
-{
-    virtual LdpBlobStorage *createObject(const LdpConfig::Object &config, LdpLogger &logger) const = 0;
-    virtual void destroyObject(LdpBlobStorage *storage) const = 0;
+    virtual LdpObjectStorage *createObject(const LdpConfig::Object &config, LdpLogger &logger) const = 0;
+    virtual void destroyObject(LdpObjectStorage *storage) const = 0;
 };
 
 struct LdpMessageQueueFactory

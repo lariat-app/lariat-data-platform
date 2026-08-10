@@ -8,8 +8,8 @@ set_target_properties(example_service PROPERTIES
 )
 
 # This would typically be done using ldp_add_plugin
-add_library(example_fifo SHARED ${CMAKE_CURRENT_SOURCE_DIR}/plugin.cpp)
-target_link_libraries(example_fifo PRIVATE ldpcore)
-set_target_properties(example_fifo PROPERTIES
+add_library(example_message_queue SHARED ${CMAKE_CURRENT_SOURCE_DIR}/plugin.cpp)
+target_link_libraries(example_message_queue PRIVATE ldpcore)
+set_target_properties(example_message_queue PROPERTIES
     PREFIX "libldp_"
 )
