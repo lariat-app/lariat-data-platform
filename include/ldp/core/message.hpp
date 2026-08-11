@@ -23,6 +23,13 @@
 #ifndef LDP_CORE_MESSAGE_HPP
 #define LDP_CORE_MESSAGE_HPP
 
+/**
+ * @file ldp/core/message.hpp
+ * @brief Defines the LdpMessageQueue and LdpMessageRouter interfaces for message queue and
+ * message router operations, along with related structures.
+ * @author John R Patek Sr <johnpatek2@gmail.com>
+ */
+
 #include <ldp/common/object.hpp>
 
 struct LdpMessageDelivery
@@ -60,13 +67,33 @@ struct LdpMessageRouterSink : LdpObject<LdpMessageRouterSink> {
 };
 
 struct LdpMessageQueue : LdpObject<LdpMessageQueue> {
+    using SourcePool = LdpObjectPool<LdpMessageQueueSource>;
+    using SinkPool = LdpObjectPool<LdpMessageQueueSink>;
+    
     virtual LdpMessageQueueSource::Ptr acquireSource() = 0;
     virtual LdpMessageQueueSink::Ptr acquireSink() = 0;
+    
+    SourcePool::Ptr sourcePool(size_t size)
+    {
+        return LdpObjectPoolBuilder<LdpMessageQueueSource, LdpMessageQueue,  &LdpMessageQueue::acquireSource>::build(size, this);
+    }
+    
+    SinkPool::Ptr sinkPool(size_t size)
+    {
+        return LdpObjectPoolBuilder<LdpMessageQueueSink, LdpMessageQueue, &LdpMessageQueue::acquireSink>::build(size, this);
+    }
 };
 
 struct LdpMessageRouter : LdpObject<LdpMessageRouter> {
+    using SourcePool = LdpObjectPool<LdpMessageRouterSource>;
+
     virtual LdpMessageRouterSource::Ptr acquireSource() = 0;
     virtual LdpMessageRouterSink::Ptr acquireSink() = 0;
+
+    SourcePool::Ptr sourcePool(size_t size)
+    {
+        return LdpObjectPoolBuilder<LdpMessageRouterSource, LdpMessageRouter,  &LdpMessageRouter::acquireSource>::build(size, this);
+    }
 };
 
 #endif

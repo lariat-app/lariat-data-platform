@@ -32,24 +32,12 @@ namespace ldp
     struct BlobStorage : LdpBlobStorage, LdpResourceProvider
     {
         BlobStorage() = default;
-        LdpBlobSource::Ptr acquireSource() override
+        LdpBlobStorageClient::Ptr acquireClient() override
         {
-            return std::unique_ptr<LdpBlobSource, std::function<void(LdpBlobSource *)>>(createSource(), [](LdpBlobSource *source)
-                                                                                        { delete source; });
-        }
-        LdpBlobSink::Ptr acquireSink() override
-        {
-            return std::unique_ptr<LdpBlobSink, std::function<void(LdpBlobSink *)>>(createSink(), [](LdpBlobSink *sink)
-                                                                                    { delete sink; });
-        }
-        LdpBlobClient::Ptr acquireClient() override
-        {
-            return std::unique_ptr<LdpBlobClient, std::function<void(LdpBlobClient *)>>(createClient(), [](LdpBlobClient *client)
+            return std::unique_ptr<LdpBlobStorageClient, std::function<void(LdpBlobStorageClient *)>>(createClient(), [](LdpBlobStorageClient *client)
                                                                                         { delete client; });
         }
-        virtual LdpBlobSource *createSource() = 0;
-        virtual LdpBlobSink *createSink() = 0;
-        virtual LdpBlobClient *createClient() = 0;
+        virtual LdpBlobStorageClient *createClient() = 0;
     };
 }
 

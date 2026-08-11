@@ -1,140 +1,221 @@
 #include <ldp_plugin.hpp>
 
+#include <algorithm>
 #include <mutex>
+#include <deque>
 #include <queue>
 #include <string>
 
-class MyFifo : public ldp::Fifo
+namespace mailbox
 {
-private:
-    class Source : public LdpFifoSource
+    struct Message
     {
-    private:
-        MyFifo *_fifo{nullptr};
-
-    public:
-        Source(MyFifo *fifo) : _fifo(fifo) {}
-        bool read(std::ostream &output) override
+        enum State
         {
-            return _fifo->drain(output);
-        }
+            Empty,
+            Writing,
+            Pending,
+            Reading,
+        };
+        std::vector<uint8_t> data;
+        size_t size;
+        State state;
     };
 
-    class Sink : public LdpFifoSink
+    class Mailbox
     {
     private:
-        MyFifo *_fifo{nullptr};
-
+        std::mutex _mutex;
+        std::condition_variable _empty;
+        std::condition_variable _pending;
+        std::vector<Message> _messages;
     public:
-        Sink(MyFifo *fifo) : _fifo(fifo) {}
-        bool write(std::istream &input) override
+        Mailbox() = default;
+        bool initialize(size_t maxCount, size_t maxSize)
         {
-            return _fifo->fill(input);
-        }
-    };
-
-    bool drain(std::ostream &output)
-    {
-        LDP_DEBUG("Draining FIFO to output stream");
-        bool result(false);
-        {
-            std::lock_guard<std::mutex> lock(_mutex);
-            if (!_queue.empty())
+            const bool validMaxCount = maxCount > 0;
+            const bool validMaxSize = maxSize > 0;
+            if (!validMaxCount)
             {
-                const std::string &message = _queue.front();
-                LDP_TRACE("Draining message: %s", message.c_str());
-                output << message;
-                _queue.pop();
-                result = true;
+                LDP_ERROR("Mailbox::initialize: maxCount must be greater than 0");
+            }
+            if (!validMaxSize)
+            {
+                LDP_ERROR("Mailbox::initialize: maxSize must be greater than 0");
+            }
+            if (validMaxCount && validMaxSize)
+            {
+                LDP_TRACE("Mailbox::initialize: initializing mailbox with maxCount=%zu, maxSize=%zu", maxCount, maxSize);
+                _messages.resize(maxCount);
+                for (auto &message : _messages)
+                {
+                    message.data.resize(maxSize);
+                    message.size = 0;
+                    message.state = Message::Empty;
+                }
+            }
+            return true;
+        }
+
+        std::optional<size_t> getEmptyIndex()
+        {
+            std::optional<size_t> result;
+            std::lock_guard<std::mutex> lock(_mutex);
+            for (size_t i = 0; i < _messages.size(); ++i)
+            {
+                if (_messages[i].state == Message::Empty)
+                {
+                    _messages[i].state = Message::Writing;
+                    result = i;
+                }
+            }
+            return result;
+        }
+
+        std::optional<size_t> getPendingIndex(std::chrono::milliseconds timeout)
+        {
+            std::optional<size_t> result;
+            std::unique_lock<std::mutex> lock(_mutex);
+            _pending.wait_for(lock, timeout, [this]
+                              { return std::any_of(_messages.begin(), _messages.end(), [](const Message &message)
+                                                   { return message.state == Message::Pending; }); });
+            for (size_t i = 0; i < _messages.size(); ++i)
+            {
+                if (_messages[i].state == Message::Pending)
+                {
+                    _messages[i].state = Message::Reading;
+                    result = i;
+                }
+            }
+            return result;
+        }
+
+        Message *getMessage(size_t index)
+        {
+            return &_messages[index];
+        }
+
+        void markEmpty(size_t index)
+        {
+            _messages[index].state = Message::Empty;
+            _empty.notify_one();
+        }
+
+        void markPending(size_t index)
+        {
+            _messages[index].state = Message::Pending;
+            _pending.notify_one();
+        }
+    };
+
+    class Delivery : public LdpMessageDelivery
+    {
+    private:
+        Mailbox *_mailbox;
+        size_t _index;
+    public:
+        Delivery(Mailbox *mailbox, size_t index) : _mailbox(mailbox), _index(index) {}
+        
+        void acknowledge() override
+        {
+            _mailbox->markEmpty(_index);
+        }
+
+        void reject(bool requeue = true) override
+        {
+            if (requeue)
+            {
+                _mailbox->markPending(_index);
             }
             else
             {
-                LDP_ERROR("Queue is empty, cannot read message");
+                _mailbox->markEmpty(_index);
             }
         }
-        return result;
-    }
+    };
 
-    bool fill(std::istream &input)
+    class MailboxSource : public LdpMessageQueueSource
     {
-        LDP_DEBUG("Filling FIFO with new message");
-        bool result(false);
-        input.seekg(0, std::ios::end);
-        size_t size = input.tellg();
-        if (size <= _maxSize)
+    private:
+        Mailbox *_mailbox;
+    public:
+        MailboxSource(Mailbox *mailbox) : _mailbox(mailbox) {}
+        bool poll(const Callback &callback, std::chrono::milliseconds timeout) override
         {
-            input.seekg(0, std::ios::beg);
-            std::string message(size, '\0');
-            input.read(&message[0], size);
-            if (input)
+            std::optional<size_t> index = _mailbox->getPendingIndex(timeout);
+            if (index)
             {
-                LDP_TRACE("New message read from input stream: %s", message.c_str());
-                std::lock_guard<std::mutex> lock(_mutex);
-                if (_queue.size() < _maxCount)
+                Message *message = _mailbox->getMessage(index.value());
+                Delivery delivery(_mailbox, index.value());
+                callback(message->data.data(), message->size, delivery);
+            }
+            else
+            {
+                LDP_DEBUG("MailboxSource::poll: timeout waiting for message");
+            }
+            return true;
+        }
+    };
+
+    class MailboxSink : public LdpMessageQueueSink
+    {
+    private:
+        Mailbox *_mailbox;
+    public:
+        MailboxSink(Mailbox *mailbox) : _mailbox(mailbox) {}
+        bool send(const uint8_t *data, size_t size) override
+        {
+            bool result(false);
+            std::optional<size_t> index = _mailbox->getEmptyIndex();
+            if (index)
+            {
+                Message *message = _mailbox->getMessage(index.value());
+                if (size <= message->data.size())
                 {
-                    _queue.push(message);
+                    std::copy(data, data + size, message->data.data());
+                    message->size = size;
+                    _mailbox->markPending(index.value());
                     result = true;
                 }
                 else
                 {
-                    LDP_ERROR("Queue is full, cannot accept new message");
+                    LDP_ERROR("MailboxSink::send: message size exceeds maximum size");
+                    _mailbox->markEmpty(index.value());
                 }
             }
+            else
+            {
+                LDP_ERROR("MailboxSink::send: mailbox is full");
+            }
+            return result;
         }
-        else
-        {
-            LDP_ERROR("Message size exceeds maximum allowed size");
-        }
-        return result;
-    }
+    };
 
-    size_t _maxCount = 10; // Default maximum number of messages in the queue
-    size_t _maxSize = 1024; // Default maximum size of a message in bytes
-    std::mutex _mutex;
-    std::queue<std::string> _queue;
-
-public:
-    bool configure(const LdpConfig::Object &properties) override
+    class MailboxResource : public ldp::MessageQueue
     {
-        LDP_DEBUG("example_fifo: processing config properties");
-        LdpConfig::ObjectReader reader(properties);
-        std::optional<int> maxSize = reader.getInt("max_size");
-        std::optional<int> maxCount = reader.getInt("max_count");
-        
-        if (maxSize.has_value())
+    private:
+        Mailbox _mailbox;
+    public:
+        MailboxResource() = default;
+        bool configure(const LdpConfig::Object &config) override
         {
-            LDP_TRACE("example_fifo: 'max_size' property found, value: %d", maxSize.value());
-            _maxSize = static_cast<size_t>(maxSize.value());
+            LdpConfig::ObjectReader reader(config);
+            size_t maxCount = reader.getInt("max_count").value_or(10);
+            size_t maxSize = reader.getInt("max_size").value_or(1024);
+            LDP_DEBUG("MailboxResource::configure: initializing mailbox");
+            return _mailbox.initialize(maxCount, maxSize);
         }
-        else
+        LdpMessageQueueSource *createSource() override
         {
-            LDP_TRACE("example_fifo: 'max_size' property not found, using default value: %zu", _maxSize);
+            LDP_DEBUG("MailboxResource::createSource: creating mailbox source");
+            return new MailboxSource(&_mailbox);
         }
-
-        if (maxCount.has_value())
+        LdpMessageQueueSink *createSink() override
         {
-            LDP_TRACE("example_fifo: 'max_count' property found, value: %d", maxCount.value());
-            _maxCount = static_cast<size_t>(maxCount.value());
+            LDP_DEBUG("MailboxResource::createSink: creating mailbox sink");
+            return new MailboxSink(&_mailbox);
         }
-        else
-        {
-            LDP_TRACE("example_fifo: 'max_count' property not found, using default value: %zu", _maxCount);
-        }
+    };
+}
 
-        return true;
-    }
-
-    LdpFifoSource *createSource() override
-    {
-        LDP_DEBUG("example_fifo: Creating source");
-        return new Source(this);
-    }
-
-    LdpFifoSink *createSink() override
-    {
-        LDP_DEBUG("example_fifo: Creating sink");
-        return new Sink(this);
-    }
-};
-
-LDP_EXPORT_FIFO(MyFifo)
+LDP_EXPORT_MESSAGE_QUEUE(mailbox::MailboxResource)

@@ -1,6 +1,6 @@
 {
     "services" : {
-        "myexample_service" : {
+        "httpfifo" : {
             "module" : "example_service",
             "settings" : {
                 "key" : "value"
@@ -12,8 +12,8 @@
         }
     },
     "resources" : {
-        "myfifo_resource" : {
-            "provider" : "example_fifo",
+        "mailbox" : {
+            "provider" : "example_message_queue",
             "properties" : {
                 "maxSize" : 1024,
                 "maxCount" : 10

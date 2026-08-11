@@ -31,10 +31,10 @@
 inline LdpLogger *g_serviceLogger = nullptr;
 
 #define LDP_EXPORT_SERVICE(SERVICE)                                                                                            \
-    struct SERVICE##FactoryImpl : public LdpServiceFactory                                                                     \
+    struct ServiceFactoryImpl : public LdpServiceFactory                                                                     \
     {                                                                                                                          \
-        SERVICE##FactoryImpl() = default;                                                                                      \
-        ~SERVICE##FactoryImpl() = default;                                                                                     \
+        ServiceFactoryImpl() = default;                                                                                      \
+        ~ServiceFactoryImpl() = default;                                                                                     \
         LdpService *createObject(LdpConnector &connector, const LdpConfig::Object &settings, LdpLogger &logger) const override \
         {                                                                                                                      \
             LdpService *result(nullptr);                                                                                       \
@@ -63,7 +63,7 @@ inline LdpLogger *g_serviceLogger = nullptr;
             delete object;                                                                                                     \
         }                                                                                                                      \
     };                                                                                                                         \
-    LDP_EXPORT_FACTORY(LdpServiceFactory, SERVICE##FactoryImpl)
+    LDP_EXPORT_FACTORY(LdpServiceFactory, ServiceFactoryImpl)
 
 #define LDP_ERROR(fmt, ...) g_serviceLogger->error(fmt, ##__VA_ARGS__)
 #define LDP_WARNING(fmt, ...) g_serviceLogger->warning(fmt, ##__VA_ARGS__)

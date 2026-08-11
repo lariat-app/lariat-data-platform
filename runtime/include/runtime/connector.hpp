@@ -51,7 +51,7 @@ namespace ldprt
     {
     private:
         void *getSymbol(const std::string &name);
-        std::variant<std::monostate, LdpServiceFactory *, LdpFifoFactory *, LdpBlobStorageFactory*, LdpMessageQueueFactory *, LdpMessageRouterFactory *> _factory;
+        std::variant<std::monostate, LdpServiceFactory *, LdpBlobStorageFactory*, LdpMessageQueueFactory *, LdpMessageRouterFactory *> _factory;
         std::unique_ptr<LibraryHandle, std::function<void(LibraryHandle*)>> _handle{nullptr, [](LibraryHandle* handle) { DLCLOSE(handle); }};
 
     public:
@@ -193,7 +193,6 @@ namespace ldprt
         Connector() = default;
         ~Connector() = default;
         void setup(const LdpConfig::Object& resourceConfigs, LdpLogger &logger);
-        LdpFifo::Ptr acquireFifo(const std::string &name) override;
         LdpBlobStorage::Ptr acquireBlobStorage(const std::string &name) override;
         LdpMessageQueue::Ptr acquireMessageQueue(const std::string &name) override;
         LdpMessageRouter::Ptr acquireMessageRouter(const std::string &name) override;
