@@ -24,12 +24,12 @@
 #ifndef LDP_FRAMEWORK_CONNECTOR_HPP
 #define LDP_FRAMEWORK_CONNECTOR_HPP
 
-#include <ldp/core/object.hpp>
+#include <ldp/core/blob.hpp>
 #include <ldp/core/message.hpp>
 
 struct LdpConnector
 {
-    virtual LdpObjectStorage::Ptr acquireBlobStorage(const std::string &name) = 0;
+    virtual LdpBlobStorage::Ptr acquireBlobStorage(const std::string &name) = 0;
     virtual LdpMessageQueue::Ptr acquireMessageQueue(const std::string &name) = 0;
     virtual LdpMessageRouter::Ptr acquireMessageRouter(const std::string &name) = 0;
 };

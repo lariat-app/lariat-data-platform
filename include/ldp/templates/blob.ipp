@@ -24,20 +24,20 @@
 #ifndef LDP_TEMPLATES_BLOB_IPP
 #define LDP_TEMPLATES_BLOB_IPP
 
-#include <ldp/core/object.hpp>
+#include <ldp/core/blob.hpp>
 #include <ldp/resource/provider.hpp>
 
 namespace ldp
 {
-    struct BlobStorage : LdpObjectStorage, LdpResourceProvider
+    struct BlobStorage : LdpBlobStorage, LdpResourceProvider
     {
         BlobStorage() = default;
-        LdpObjectStorageClient::Ptr acquireClient() override
+        LdpBlobStorageClient::Ptr acquireClient() override
         {
-            return std::unique_ptr<LdpObjectStorageClient, std::function<void(LdpObjectStorageClient *)>>(createClient(), [](LdpObjectStorageClient *client)
+            return std::unique_ptr<LdpBlobStorageClient, std::function<void(LdpBlobStorageClient *)>>(createClient(), [](LdpBlobStorageClient *client)
                                                                                         { delete client; });
         }
-        virtual LdpObjectStorageClient *createClient() = 0;
+        virtual LdpBlobStorageClient *createClient() = 0;
     };
 }
 
